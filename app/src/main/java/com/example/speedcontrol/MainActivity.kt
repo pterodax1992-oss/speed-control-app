@@ -44,10 +44,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // === НЕ ГАСИТЬ ЭКРАН, ПОКА ПРИЛОЖЕНИЕ ОТКРЫТО ===
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         setContent {
             MaterialTheme { SpeedometerScreen(fusedLocationClient) }
@@ -65,11 +62,11 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
     var lastAlarmTime by remember { mutableLongStateOf(0L) }
 
     val speedLimit = 90.0
-    val pollIntervalMs = 20_000L           // опрос раз в 20 сек
-    val sampleStep = 10L                    // «грязный» сэмпл = +10 сек
-    val warningThreshold = 120L             // 2:00 — оранжевый
-    val alarmThreshold = 150L               // 2:30 — первый сигнал
-    val criticalThreshold = 180L            // 3:00 — штраф
+    val pollIntervalMs = 20_000L
+    val sampleStep = 10L
+    val warningThreshold = 120L
+    val alarmThreshold = 150L
+    val criticalThreshold = 180L
     val alarmRepeatNormalMs = 5_000L
     val alarmRepeatCriticalMs = 2_000L
 
@@ -91,7 +88,6 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
         )
     }
 
-    // Основной цикл: раз в секунду проверяем, раз в 20 сек — сэмпл
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
@@ -156,7 +152,6 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly
         ) {
-            // === СКОРОСТЬ ===
             Box(
                 modifier = Modifier
                     .background(Color.Black.copy(alpha = 0.3f), RoundedCornerShape(24.dp))
@@ -190,7 +185,6 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
                 }
             }
 
-            // === ТАЙМЕР ===
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "ИСПОЛЬЗОВАНО",
@@ -216,14 +210,10 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
                 }
             }
 
-            // === БАННЕР ===
             when {
                 critical -> {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                            .padding(24.dp),
+                        modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(16.dp)).padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -238,10 +228,7 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
                 }
                 alarmActive -> {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
-                            .padding(20.dp),
+                        modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp)).padding(20.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -255,10 +242,7 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
                 }
                 isWarning -> {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
-                            .padding(20.dp),
+                        modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp)).padding(20.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -272,10 +256,7 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
                 }
                 else -> {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
-                            .padding(16.dp),
+                        modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp)).padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -288,7 +269,6 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
                 }
             }
 
-            // === ПОЛЕ ПОПРАВКИ ===
             OutlinedTextField(
                 value = manualOffset,
                 onValueChange = { newValue ->
@@ -322,8 +302,7 @@ private fun startLocationUpdates(
     client: FusedLocationProviderClient,
     onSpeedUpdate: (Float) -> Unit
 ) {
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-        != PackageManager.PERMISSION_GRANTED) return
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
 
     val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
         .setMinUpdateIntervalMillis(500L)
@@ -340,8 +319,7 @@ private fun startLocationUpdates(
 }
 
 private fun playAlarm(context: Context, critical: Boolean) {
-    val tone = if (critical) ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK
-               else ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD
+    val tone = if (critical) ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK else ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD
     val duration = if (critical) 1200 else 800
     val volume = if (critical) 100 else 80
 
