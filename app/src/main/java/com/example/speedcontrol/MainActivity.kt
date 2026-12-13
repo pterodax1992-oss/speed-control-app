@@ -16,6 +16,7 @@ import android.os.Vibrator
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -72,7 +73,7 @@ fun SpeedometerScreen(fusedLocationClient: FusedLocationProviderClient) {
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
+    ) { permissions: Map<String, Boolean> ->
         if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             startLocationUpdates(context, fusedLocationClient) { speedMs ->
                 currentSpeedKmh = speedMs * 3.6
