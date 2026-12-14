@@ -48,7 +48,6 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Экран не гаснет, пока приложение открыто
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             MaterialTheme {
@@ -62,7 +61,6 @@ class MainActivity : ComponentActivity() {
 fun SpeedometerScreen() {
     val context = LocalContext.current
     
-    // Используем rememberSaveable, чтобы данные не сбрасывались при повороте экрана
     var currentSpeedKmh by remember { mutableDoubleStateOf(0.0) }
     var overSeconds by rememberSaveable { mutableLongStateOf(0L) }
     var graceSeconds by rememberSaveable { mutableLongStateOf(0L) } 
@@ -81,18 +79,18 @@ fun SpeedometerScreen() {
     val manualOffset = manualOffsetString.toDoubleOrNull() ?: 0.0
     val adjustedSpeed = currentSpeedKmh + manualOffset
 
-    // Определяем ориентацию для адаптации интерфейса
+    val currentAdjustedSpeed by rememberUpdatedState(adjustedSpeed)
+    val currentSpeedLimit by rememberUpdatedState(speedLimit)
+
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    // Запуск GPS (только спутники)
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions: Map<String, Boolean> ->
         if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             startNativeLocationUpdates(context, 
                 onSpeedUpdate = { speedMs ->
-                    // Сглаживание, чтобы цифры не прыгали
                     val newSpeedKmh = speedMs * 3.6
                     val smoothedSpeed = (currentSpeedKmh * 0.7) + (newSpeedKmh * 0.3)
                     currentSpeedKmh = if (smoothedSpeed < 1.0) 0.0 else smoothedSpeed
@@ -113,33 +111,26 @@ fun SpeedometerScreen() {
         )
     }
 
-    // === ЛОГИКА ТАЙМЕРА (ПЛАВНЫЙ ОТСЧЕТ + ЗОНА ПРОЩЕНИЯ) ===
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
             val now = System.currentTimeMillis()
             
-            if (adjustedSpeed > speedLimit) {
-                // Если превышаем — таймер идет, сбрасываем "прощение"
+            if (currentAdjustedSpeed >= currentSpeedLimit) {
                 overSeconds += 1L
                 graceSeconds = 0L
             } else {
-                // Если скорость упала, но мы уже превышали
                 if (overSeconds > 0L) {
                     graceSeconds += 1L
-                    
                     if (graceSeconds >= gracePeriod) {
-                        // 20 секунд прошло, скорость не поднялась — полный сброс
                         overSeconds = 0L
                         graceSeconds = 0L
                     } else {
-                        // Внутри 20 секунд — таймер ПРОДОЛЖАЕТ ТИКАТЬ
                         overSeconds += 1L
                     }
                 }
             }
 
-            // Сигналы тревоги
             if (overSeconds >= alarmThreshold) {
                 val isCritical = overSeconds >= maxTimeSeconds
                 val interval = if (isCritical) 2_000L else 5_000L
@@ -151,7 +142,6 @@ fun SpeedometerScreen() {
         }
     }
 
-    // Цвета подсветки в стиле Apple (полупрозрачные)
     val bgColor by animateColorAsState(
         targetValue = when {
             overSeconds >= maxTimeSeconds -> Color(0x4DFF3B30)
@@ -174,7 +164,6 @@ fun SpeedometerScreen() {
         label = "accentColor"
     )
 
-    // Диалоговое окно настроек
     if (showSettingsDialog) {
         AlertDialog(
             onDismissRequest = { showSettingsDialog = false },
@@ -214,7 +203,6 @@ fun SpeedometerScreen() {
         )
     }
 
-    // --- ВЕРСТКА ЭКРАНА ---
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -227,7 +215,6 @@ fun SpeedometerScreen() {
                 .padding(if (isLandscape) 12.dp else 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // ВЕРХНЯЯ ПАНЕЛЬ
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -247,9 +234,9 @@ fun SpeedometerScreen() {
 
             Spacer(modifier = Modifier.weight(0.3f))
 
-            // БЛОК СКОРОСТИ
+            // ОКРУГЛЕНИЕ ДО ЦЕЛОГО ЧИСЛА
             Text(
-                text = "%.1f".format(adjustedSpeed),
+                text = "${Math.round(adjustedSpeed)}",
                 color = accentColor,
                 fontSize = if (isLandscape) 80.sp else 120.sp,
                 fontWeight = FontWeight.Bold,
@@ -271,7 +258,6 @@ fun SpeedometerScreen() {
 
             Spacer(modifier = Modifier.weight(0.3f))
 
-            // БЛОК ТАЙМЕРА
             val minutes = overSeconds / 60
             val seconds = overSeconds % 60
             Text(
@@ -282,7 +268,6 @@ fun SpeedometerScreen() {
                 letterSpacing = (-1).sp
             )
             
-            // ИНДИКАТОР ПРОЩЕНИЯ ИЛИ ОСТАВШЕГОСЯ ВРЕМЕНИ
             if (graceSeconds > 0L && overSeconds > 0L) {
                 Text(
                     text = "Сброс таймера через: ${gracePeriod - graceSeconds}с",
@@ -303,7 +288,6 @@ fun SpeedometerScreen() {
 
             Spacer(modifier = Modifier.height(if (isLandscape) 12.dp else 24.dp))
 
-            // ПОЛОСА ПРОГРЕССА
             LinearProgressIndicator(
                 progress = { (overSeconds.toFloat() / maxTimeSeconds.toFloat()).coerceIn(0f, 1f) },
                 modifier = Modifier
@@ -320,7 +304,6 @@ fun SpeedometerScreen() {
 
             Spacer(modifier = Modifier.weight(0.3f))
 
-            // ПОДВАЛ
             Text(
                 text = "XTremeJkeee · 2026",
                 color = Color(0xFF3A3A3C),
@@ -331,7 +314,6 @@ fun SpeedometerScreen() {
     }
 }
 
-// === НАТИВНЫЙ GPS (ТОЛЬКО СПУТНИКИ) ===
 @SuppressLint("MissingPermission")
 private fun startNativeLocationUpdates(
     context: Context,
@@ -349,19 +331,14 @@ private fun startNativeLocationUpdates(
 
     val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
-            // Берем данные только если точность лучше 15 метров
             if (location.hasSpeed() && location.accuracy <= 15f) {
                 onSpeedUpdate(location.speed)
             } else if (!location.hasSpeed()) {
                 onStatusChange("Плохой сигнал GPS")
             }
         }
-        override fun onProviderEnabled(provider: String) {
-            onStatusChange("GPS активен")
-        }
-        override fun onProviderDisabled(provider: String) {
-            onStatusChange("GPS выключен")
-        }
+        override fun onProviderEnabled(provider: String) { onStatusChange("GPS активен") }
+        override fun onProviderDisabled(provider: String) { onStatusChange("GPS выключен") }
         @Deprecated("Deprecated in Java")
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
     }
@@ -379,7 +356,6 @@ private fun startNativeLocationUpdates(
     }
 }
 
-// === ЗВУК И ВИБРАЦИЯ ===
 private fun playAlarm(context: Context, critical: Boolean) {
     val tone = if (critical) ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK else ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD
     val duration = if (critical) 1200 else 800
